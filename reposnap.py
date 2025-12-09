@@ -32,7 +32,7 @@ def run(cmd, cwd=None):
 
 def main():
     if len(sys.argv) != 3:
-        print("Usage: python reposnap.py <source_repo_url> <destination_repo_url>")
+        print("Usage: python reposnap.py <source_repo_url> <destination_repo_url_or_name>")
         sys.exit(1)
     
     if os.path.exists(log_file):
@@ -40,11 +40,28 @@ def main():
     
     source_url = sys.argv[1]
     print("Source URL:", source_url)
-    dest_url = sys.argv[2]
-    print("Destination URL:", dest_url)
+    dest_input = sys.argv[2]
     
-    log(f"Starting RepoSnap: {source_url} -> {dest_url}")
+    log(f"Starting RepoSnap: {source_url} -> {dest_input}")
+    
+    if dest_input.startswith("https://"):
+        dest_url = dest_input
+        log("Destination is a URL")
+    else:
+        log(f"Destination is a repo name, creating repository: {dest_input}")
+        create_cmd = f"gh repo create {dest_input} --public"
+        result = subprocess.run(create_cmd, shell=True, capture_output=True, text=True)
+        if result.returncode != 0:
+            error_msg = result.stderr.strip() or result.stdout.strip()
+            log(f"ERROR: Failed to create repository: {error_msg}")
+            print(f"\n❌ Error creating repository: {error_msg}")
+            print("Check logs.txt for more details.")
+            sys.exit(1)
+        log(f"Repository created successfully")
+        dest_url = f"https://github.com/{subprocess.run('gh api user -q .login', shell=True, capture_output=True, text=True).stdout.strip()}/{dest_input}.git"
+        log(f"Destination URL: {dest_url}")
 
+    print("Destination URL:", dest_url)
     cwd = os.getcwd()
     reposnap_dir = os.path.join(cwd, "reposnap")
     
